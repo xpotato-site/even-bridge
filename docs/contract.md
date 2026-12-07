@@ -41,9 +41,21 @@
 | 対象 | 今回確認できる範囲 | 次に合格すべき条件 |
 |---|---|---|
 | 通常Web相当／Node 22、テスト用transport | ローカルの共通API、テスト用の成功・失敗・遅延応答 | SDK未同梱で両消費例が動き、表示の有無が計算元に影響しない。 |
-| `@evenrealities/even_hub_sdk`／Even App のWebView | SDK未同梱。版、型・引数、戻り値、成功値、イベント形式と購読解除手段は未検証 | 配布を認められた固定版の型と実装例を照合し、起動、テキスト更新、ページ再構築、イベント解除をアダプターで正規化する。固定版のアダプターに同一のポート契約試験を適用する。 |
+| `@evenrealities/even_hub_sdk` 0.0.16／Even App のWebView | 配布パッケージの型宣言を公式リファレンスとスターターに照合し、模擬ホストで起動、テキスト更新、購読解除と再接続を検証。 | 公式 Simulator 0.9.5 で両表示と論理再接続を確認済み。物理接続は実機ゲートへ。 |
 | G2実機／ロック・切断・復帰 | 機器・Even App版・ファームウェア・公開は未検証 | 対応版を記録。短文表示と操作入力を確認し、ロック・解除、通信切断・明示的再接続、アプリ離脱・再起動時に古い表示要求や入力イベントが再生されないことを個別に検査する。 |
 
-SDK調査の入口は依頼時に示された公式資料。Contextual Menu 例の `waitForEvenAppBridge` と `createStartUpPageContainer` を起動手順の照合対象とする。動画資料の `textContainerUpgrade`、`rebuildPageContainer`、`onEvenHubEvent` はそれぞれ更新、再構築、購読の候補。再構築を全更新で必要とするか、ネイティブ操作がいつ完了するか、どのイベントを意味付けできるかは、採用版で確かめる。今回これらのページへのアクセスやSDK呼出しは行っていない。[公式 Contextual Menu](https://hub.evenrealities.com/docs/build/contextual-menu) ・ [公式動画資料](https://hub.evenrealities.com/docs/learn/videos)
+### Plugin の表示アダプター
+
+専用エントリーポイントは `window.flutter_inappwebview.callHandler` が利用できるときだけ SDK を読み込む。`waitForEvenAppBridge()` の後にテキスト枠一つを `createStartUpPageContainer` で作る。成功値は数値の `0`。以降は同じ枠に `textContainerUpgrade` を使い、正確に `true` が返ったときだけ成功とする。ペイロードは公式スターターと同様に内容全体を渡す。ページ再構築と SDK のアプリ終了操作は呼ばない。[SDK リファレンス](https://github.com/even-realities/everything-evenhub/blob/main/plugins/everything-evenhub/skills/sdk-reference/SKILL.md) ・ [公式スターター](https://github.com/even-realities/evenhub-templates/blob/main/minimal/src/main.ts)
+
+起動ページは Plugin の WebView ごとに一度だけ作る。論理切断はその世代の購読と更新要求を破棄する。再接続は起動ページを再利用し、作成中ならその決着を待つ。作成が拒否された場合は新しい WebView での起動が必要。送信を始めた SDK 操作は、その Promise が決着するまで後続の物理書込みを待たせる。期限切れや論理切断によるフレーム破棄は未送信の要求に適用する。表示済みの内容は、後続の更新やホスト自身の画面遷移まで残り得る。
+
+| SDK の通知 | ポートへ渡す値 |
+|---|---|
+| `onEvenHubEvent` の `sysEvent` 内の `CLICK_EVENT`（ゼロ、またはイベント種別の省略） | `select` |
+| 同じ `sysEvent` 内の `DOUBLE_CLICK_EVENT` | この Plugin の戻る操作として `back` |
+| `onDeviceStatusChanged` の `DeviceConnectType.Disconnected` | `disconnected` |
+
+購読はいずれも起動成功後に登録し、世代終了時に解除する。起動中の機器状態変化、ロック、バックグラウンド移行、機器の再接続後にホストが枠を保持するかは未確認。その他の入力やライフサイクル通知から切断を推測しない。イベントの付加データは消費側に渡さない。[公式入力ガイド](https://github.com/even-realities/everything-evenhub/blob/main/plugins/everything-evenhub/skills/handle-input/SKILL.md) ・ [SDK リファレンス](https://github.com/even-realities/everything-evenhub/blob/main/plugins/everything-evenhub/skills/sdk-reference/SKILL.md)
 
 アダプターの契約試験では時刻と完了順を制御し、期限と頻度、古い応答、終了後のイベント、明示的な再接続を検査する。実機ではさらにSDKの返答と実際の表示を突き合わせる。同じライブラリを採用していても審査・公開は各アプリのidentityごとに行う。
