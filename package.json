@@ -1,0 +1,16 @@
+{
+  "name": "even-bridge",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "fixture:serve": "vite --host 127.0.0.1 --port 5173 --strictPort",
+    "fixture:simulate": "evenhub-simulator http://127.0.0.1:5173/examples/even-app/ --automation-port 9898"
+  },
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "0.0.16"
+  },
+  "devDependencies": {
+    "@evenrealities/evenhub-simulator": "0.9.5",
+    "vite": "7.3.7"
+  }
+}
